@@ -1,0 +1,5 @@
+openpyxl>=3.1.5,<4
+reportlab>=4.4,<5
+defusedxml>=0.7.1,<1
+Flask>=3.1,<4
+XlsxWriter>=3.2,<4
