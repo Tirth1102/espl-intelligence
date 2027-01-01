@@ -87,14 +87,21 @@ h3 { font-size: 16px; font-weight: 800; }
   background: linear-gradient(90deg, #0b222dd9, #0b222d77 40%, #0b222d08 77%),
     linear-gradient(0deg, #0b222d80, transparent 42%);
 }
-.sheetpulse-logo { display: block; max-width: 100%; height: auto; }
+.product-logo {
+  display: block; position: relative; max-width: 100%; aspect-ratio: 3 / 1;
+  overflow: hidden; mix-blend-mode: multiply;
+}
+.product-logo img {
+  position: absolute; top: 50%; left: 50%; width: 132%; height: auto;
+  transform: translate(-50%, -50%);
+}
 .login-card {
   min-width: 0; padding: 34px 36px 38px; border-radius: 18px; background: var(--white);
   border: 1px solid #e8efed; border-top: 4px solid #5caf87; box-shadow: 0 24px 68px #02151d80;
   animation: surface-in 220ms var(--ease) both;
 }
 .login-title { margin-bottom: 23px; text-align: center; }
-.login-title .sheetpulse-logo { width: 225px; margin-inline: auto; background: transparent; }
+.login-title .product-logo { width: 245px; margin-inline: auto; }
 .login-title p { margin-top: 8px; color: var(--muted); font-size: 13px; }
 #login-form { display: grid; }
 #login-form label { font-weight: 650; font-size: 14px; margin-bottom: 7px; }
@@ -112,8 +119,7 @@ h3 { font-size: 16px; font-weight: 800; }
   display: flex; flex-direction: column; padding: 25px 15px 18px; z-index: 4; overflow-y: auto;
 }
 .brand { padding: 0 10px 20px; margin-bottom: 16px; border-bottom: 1px solid #d6e1e0; }
-.brand .sheetpulse-logo { width: 171px; }
-.brand-tagline { margin-top: 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.brand .product-logo { width: 183px; }
 #navigation { display: grid; gap: 5px; }
 #navigation a {
   position: relative; display: flex; align-items: center; gap: 11px; min-height: 45px;

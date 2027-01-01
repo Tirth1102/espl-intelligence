@@ -15,7 +15,7 @@ def excel_report(source, result):
     output = BytesIO()
     with xlsxwriter.Workbook(output, {"in_memory": True, "strings_to_formulas": False,
                                      "strings_to_urls": False}) as book:
-        book.set_properties({"title": "Envolta SheetPulse Utilities Reporting"})
+        book.set_properties({"title": "X-Cell+ Utilities Reporting"})
         formats = {
             "title": book.add_format({"font_name": "Inter", "font_size": 15, "bold": True,
                                       "font_color": NAVY, "bottom": 1, "bottom_color": "#CCD8E6"}),

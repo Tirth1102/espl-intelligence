@@ -1,4 +1,4 @@
-"""SheetPulse web application."""
+"""X-Cell+ web application."""
 
 import os
 import secrets
@@ -84,7 +84,7 @@ def home():
     return send_from_directory(ROOT / "public", "index.html")
 
 
-@app.get('/<any("styles.css","app.js","envolta-logo.jpeg","sheetpulse-logo.png","industrial-header.png"):filename>')
+@app.get('/<any("styles.css","app.js","envolta-logo.jpeg","x-cell-logo.jpeg","industrial-header.png"):filename>')
 def asset(filename):
     return send_from_directory(ROOT / "public", filename)
 
@@ -127,7 +127,7 @@ def login():
     password_hash = app.config["SHEETPULSE_PASSWORD_HASH"]
     key = app.secret_key
     if not user or not password_hash or not key or len(key) < 32:
-        return jsonify(error="Sign-in is unavailable. Contact your SheetPulse administrator."), 503
+        return jsonify(error="Sign-in is unavailable. Contact your X-Cell+ administrator."), 503
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
         return jsonify(error="Enter your User ID and password."), 400
@@ -171,7 +171,7 @@ def attachment(content, media_type, filename):
 def report(kind):
     dataset, result = selected_dataset()
     source = dataset_metadata("upload", dataset)
-    name = f"SheetPulse-FY{result['year']}.{kind}"
+    name = f"X-Cell-Plus-FY{result['year']}.{kind}"
     if kind == "pdf":
         return attachment(pdf_report(source, result), "application/pdf", name)
     return attachment(excel_report(source, result), XLSX, name)

@@ -76,7 +76,7 @@ function setSession(signedIn, message = "") {
   } else {
     charts?.disconnect();
     el("main").replaceChildren();
-    document.title = "Sign in | Envolta SheetPulse";
+    document.title = "Sign in | X-Cell+";
     el("user-id").value = "";
     el("user-id").focus({ preventScroll: true });
   }
@@ -201,7 +201,7 @@ function summaryPage(a) {
 function render() {
   if (!state.signedIn) return;
   const page = currentPage(), a = state.a;
-  document.title = `${routes[page]} | Envolta SheetPulse`;
+  document.title = `${routes[page]} | X-Cell+`;
   el("breadcrumb").textContent = routes[page];
   for (const link of el("navigation").querySelectorAll("a")) {
     if (link.hash === `#${page}`) link.setAttribute("aria-current", "page");
@@ -607,7 +607,7 @@ async function downloadTemplate() {
     const response = await request("/api/template", { payload: {} });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(await response.blob());
-    link.download = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition"))?.[1] ?? "SheetPulse-Template.xlsx";
+    link.download = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition"))?.[1] ?? "X-Cell-Plus-Template.xlsx";
     document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   } catch (error) { if (state.signedIn) toast(error.message, true); }

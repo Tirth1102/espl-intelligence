@@ -1,6 +1,6 @@
-# Envolta SheetPulse
+# X-Cell+
 
-SheetPulse analyzes monthly power and steam workbooks after sign-in and upload. The app starts with an empty dashboard. Uploaded files remain in browser memory for the current tab and are sent to the server for validation, analysis, and exports. The server processes each request in memory. Refreshing or signing out clears the active workbook.
+X-Cell+ analyzes monthly power and steam workbooks after sign-in and upload. The app starts with an empty dashboard. Uploaded files remain in browser memory for the current tab and are sent to the server for validation, analysis, and exports. The server processes each request in memory. Refreshing or signing out clears the active workbook.
 
 ## Run on Windows
 
