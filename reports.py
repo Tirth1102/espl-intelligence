@@ -12,8 +12,8 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from analysis import month_label
 from excel_report import excel_report
 
-NAVY, BLUE, TEAL = map(colors.HexColor, ("#142B49", "#2864B4", "#16A6A0"))
-MUTED, PALE, RULE = map(colors.HexColor, ("#53657B", "#F3F5F8", "#DBE3ED"))
+NAVY, BLUE, TEAL = map(colors.HexColor, ("#006B3C", "#006B3C", "#1E9E4A"))
+MUTED, PALE, RULE = map(colors.HexColor, ("#50645A", "#F5F8F6", "#DCE7E0"))
 
 
 def number(value, digits=2):
@@ -24,7 +24,7 @@ def plain(value):
     return str(value).replace("–", "-").replace("—", "-").replace("×", "x").replace("₹", "INR ")
 
 
-def spend_chart(points, width):
+def cost_chart(points, width):
     height, left, right, bottom, top = 135, 48, width - 9, 24, 110
     drawing = Drawing(width, height)
     step = max(25, ((max((p["values"]["spend"] or 0 for p in points), default=0) + 99) // 100) * 25)
@@ -84,7 +84,7 @@ def pdf_report(source, result):
         canvas.line(42, 39, 553, 39)
         canvas.setFillColor(MUTED)
         canvas.setFont("Helvetica", 8)
-        canvas.drawString(42, 25, "UTILITIES INTELLIGENCE  /  MANAGEMENT REPORT")
+        canvas.drawString(42, 25, "ENVOLTA SHEETPULSE  /  MANAGEMENT REPORT")
         canvas.drawRightString(553, 25, f"Page {page.page}")
 
     values = result["totals"]
@@ -94,16 +94,16 @@ def pdf_report(source, result):
     baseline = f"Comparison covers {result['comparison']}." if coverage["comparable"] else "A complete matched prior-year baseline is unavailable."
     flow.append(p(f"{coverage['records']} of {coverage['expected']} site-utility month records. {baseline}", small))
     metrics = [
-        ("Total utility spend", values["spend"], "lakh INR", "spend"),
-        ("Weighted power rate", values["power"]["rate"], "INR/kWh", "power"),
+        ("Total utility cost", values["spend"], "lakh INR", "spend"),
+        ("Power rate", values["power"]["rate"], "INR/kWh", "power"),
         ("Weighted steam rate", values["steam"]["rate"], "INR/kg", "steam"),
-        ("Power consumed", values["power"]["volume"] / 10 if values["power"]["cost"] is not None else None, "GWh", "powerVolume"),
-        ("Steam produced", values["steam"]["volume"] if values["steam"]["cost"] is not None else None, "tonnes", "steamVolume"),
+        ("Total power consumption", values["power"]["volume"] / 10 if values["power"]["cost"] is not None else None, "GWh", "powerVolume"),
+        ("Total steam consumption", values["steam"]["volume"] if values["steam"]["cost"] is not None else None, "tonnes", "steamVolume"),
     ]
     flow.append(table(["Metric", "Result", "Unit", "Year on year"],
                       [(label, number(value), unit, f"{result['delta'][key]:+.1f}%" if result["delta"][key] is not None else "n.a.")
                        for label, value, unit, key in metrics], [width * f for f in (.40, .19, .18, .23)]))
-    flow.extend([p("Monthly utility spend", heading), p("Lakh INR", small), spend_chart(result["points"], width),
+    flow.extend([p("Monthly utility cost", heading), p("Lakh INR", small), cost_chart(result["points"], width),
                  p("Executive findings and recommended actions", heading)])
     for finding in result["findings"]:
         severity = {"critical": "Critical", "warning": "Warning"}.get(finding["level"])
@@ -112,13 +112,13 @@ def pdf_report(source, result):
     if result["warnings"]:
         flow.append(p("Data quality", heading))
         flow.extend(p(warning, small) for warning in result["warnings"])
-    if source and result["site"] == "All sites":
-        flow.extend([p("Site operating metrics", heading),
-                     table(["Site", "Utility spend (lakh INR)", "Power rate (INR/kWh)", "Steam rate (INR/kg)"],
+    if source and result["site"] == "Total":
+        flow.extend([p("Plant operating metrics", heading),
+                     table(["Plant", "Utility cost (lakh INR)", "Power rate (INR/kWh)", "Steam rate (INR/kg)"],
                            [(site["name"], number(site["spend"]), number(site["power"]["rate"]), number(site["steam"]["rate"]))
                             for site in result["sites"]], [width * f for f in (.22, .27, .26, .25)])])
     flow.extend([p("Monthly detail", heading),
-                 table(["Reporting month", "Power spend\n(lakh INR)", "Steam spend\n(lakh INR)", "Total spend\n(lakh INR)"],
+                 table(["Reporting month", "Power cost\n(lakh INR)", "Steam cost\n(lakh INR)", "Total cost\n(lakh INR)"],
                        [(month_label(point["month"]), number(point["values"]["power"]["cost"]),
                          number(point["values"]["steam"]["cost"]), number(point["values"]["spend"]))
                         for point in result["points"]], [width * f for f in (.31, .23, .23, .23)]),

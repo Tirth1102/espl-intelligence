@@ -5,4 +5,9 @@ node_modules/
 .vercel/
 .env
 .env.*
+.sheetpulse.local.*
 data/demo.json
+*.xlsx
+*.xlsm
+*.xls
+*.xlsb

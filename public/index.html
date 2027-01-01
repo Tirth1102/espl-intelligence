@@ -3,25 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#142B49">
-  <title>Executive Overview | ESPL Intelligence</title>
+  <meta name="theme-color" content="#006b3c">
+  <title>Envolta SheetPulse</title>
+  <link rel="icon" href="/sheetpulse-logo.png">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <div class="shell">
-    <aside class="sidebar" id="sidebar" aria-label="Workspace navigation"></aside>
-    <div class="workspace">
-      <header class="topbar" id="topbar"></header>
-      <main id="main" tabindex="-1">
-        <div class="loading" role="status">Loading utilities dashboard…</div>
-      </main>
+  <section id="login" class="login-shell" aria-label="Sign in" hidden>
+    <div class="login-card">
+      <div class="login-title">
+        <h1><img class="sheetpulse-logo" src="/sheetpulse-logo.png" alt="SheetPulse" width="2172" height="724"></h1>
+        <p>Sign in to access your utilities dashboard.</p>
+      </div>
+      <form id="login-form">
+        <label for="user-id">User ID</label>
+        <input id="user-id" name="userId" autocomplete="username" maxlength="120" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+        <p id="login-message" class="form-message" role="status"></p>
+        <button class="primary full" type="submit">Sign in</button>
+      </form>
+    </div>
+    <div class="login-visual" aria-hidden="true">
+      <img src="/industrial-header.png" alt="">
+    </div>
+  </section>
+  <div id="workspace" class="workspace" hidden>
+    <a class="skip-link" href="#main">Skip to dashboard content</a>
+    <button type="button" class="nav-scrim" id="nav-scrim" tabindex="-1" aria-label="Close navigation" hidden></button>
+    <aside id="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <img class="sheetpulse-logo" src="/sheetpulse-logo.png" alt="SheetPulse" width="2172" height="724">
+        <p class="brand-tagline">Excel-to-Dashboard Studio</p>
+      </div>
+      <nav id="navigation" aria-label="Dashboard sections"></nav>
+      <div class="sidebar-logo"><img src="/envolta-logo.jpeg" alt="Envolta Systems"></div>
+    </aside>
+    <div class="workspace-body">
+      <header class="topbar">
+        <button class="secondary menu-toggle" type="button" id="menu" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false">☰</button>
+        <div class="breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><strong id="breadcrumb"></strong></div>
+        <div class="top-actions">
+          <button type="button" class="primary" data-action="upload">Upload Excel</button>
+          <button type="button" class="secondary" data-action="logout">Sign out</button>
+        </div>
+      </header>
+      <main id="main" tabindex="-1"></main>
+      <p id="dashboard-status" class="visually-hidden" role="status"></p>
     </div>
   </div>
-  <div id="toast" class="toast" role="status" hidden></div>
+  <p class="initial" id="initial" role="status">Loading Envolta SheetPulse…</p>
+  <noscript>Enable JavaScript to use SheetPulse.</noscript>
   <dialog id="upload-dialog" aria-labelledby="upload-title">
-    <div class="dialog-content" id="upload-content"></div>
+    <div class="dialog-head"><h2 id="upload-title">Upload Excel workbook</h2><button class="secondary" type="button" data-action="close" aria-label="Close upload">×</button></div>
+    <p>Use matching Power and Steam sheets for each plant.</p>
+    <input id="workbook-input" type="file" accept=".xlsx" hidden>
+    <button id="drop-zone" class="drop-zone" type="button" data-action="choose"><strong id="file-label">Select a file or drop it here</strong><span id="file-limit"></span></button>
+    <p id="upload-message" class="form-message" role="status"></p>
+    <div class="dialog-actions"><button class="secondary" type="button" data-action="template">Download template</button><button class="primary" id="validate" type="button" data-action="validate" disabled>Validate and load</button></div>
   </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

@@ -3,7 +3,7 @@
   "framework": "flask",
   "functions": {
     "app.py": {
-      "includeFiles": "{data/hosting-demo.json,public/index.html}",
+      "includeFiles": "public/**",
       "maxDuration": 30
     }
   }

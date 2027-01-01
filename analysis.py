@@ -12,7 +12,7 @@ from pathlib import PurePosixPath
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 
-SITES = ("Dahej", "Indrad")
+SITES = ("Ankleshwar", "Vapi", "Sanand", "Halol")
 UTILITIES = ("Power", "Steam")
 MAX_UPLOAD = 5 * 1024 * 1024
 MAX_ROWS = 1300
@@ -32,7 +32,7 @@ STEAM_UNITS = [
     "Rs/KG", "Rs/KG", "Rs / KG", "Rs/KG",
 ]
 SOURCE_NAMES = {
-    "Power": ("Grid power", "Diesel generation", "Solar power"),
+    "Power": ("Grid", "DG", "Green"),
     "Steam": ("Biomass briquettes", "Natural gas", "LDO/HSD"),
 }
 
@@ -96,8 +96,11 @@ def validate_header(sheet, row, expected):
 
 
 def read_template(book, formulas, filename):
-    sheet_names = {f"{utility.upper()}-{site}" for utility in UTILITIES for site in SITES}
-    missing = sheet_names - set(book.sheetnames)
+    sites = tuple(name.removeprefix("POWER-") for name in book.sheetnames if name.startswith("POWER-"))
+    steam_sites = {name.removeprefix("STEAM-") for name in book.sheetnames if name.startswith("STEAM-")}
+    if not sites or len(sites) > 20 or any(not site.strip() or site != site.strip() or site in ("Total", "All sites") for site in sites):
+        raise ValidationError("Use 1 to 20 paired worksheets named POWER-Plant and STEAM-Plant.")
+    missing = {f"STEAM-{site}" for site in set(sites) - steam_sites} | {f"POWER-{site}" for site in steam_sites - set(sites)}
     if missing:
         raise ValidationError(f"Missing required sheets: {', '.join(sorted(missing))}.")
     records, warnings = [], []
@@ -106,7 +109,7 @@ def read_template(book, formulas, filename):
         header_row = 3 if power else 2
         indexes = (1, 2, 3, 5, 6, 7) if power else (1, 2, 3, 8, 9, 10)
         total_columns = (4, 8) if power else (4, 11)
-        for site in SITES:
+        for site in sites:
             name = f"{utility.upper()}-{site}"
             sheet, formula_sheet = book[name], formulas[name]
             validate_header(sheet, header_row, POWER_HEADER if power else STEAM_HEADER)
@@ -144,14 +147,15 @@ def read_template(book, formulas, filename):
                 populated += 1
             if not populated:
                 raise ValidationError(f"{name} has no populated monthly records.")
-    # Exact scaling across both spend and volumes merits a provenance check before benchmarking.
+    # Exact scaling across both cost and volumes merits a provenance check before benchmarking.
     keyed = {(record["month"], record["site"], record["utility"]): record for record in records}
-    for utility in UTILITIES:
+    comparisons = [(sites[0], site, kind) for site in sites[1:] for kind in UTILITIES]
+    for base, other_site, utility in comparisons:
         shared = []
         for record in records:
-            if record["site"] != "Dahej" or record["utility"] != utility:
+            if record["site"] != base or record["utility"] != utility:
                 continue
-            other = keyed.get((record["month"], "Indrad", utility))
+            other = keyed.get((record["month"], other_site, utility))
             if not other:
                 continue
             pairs = list(zip(record["volumes"] + record["costs"], other["volumes"] + other["costs"]))
@@ -160,10 +164,10 @@ def read_template(book, formulas, filename):
                 shared.append((record["month"], positive[0]))
         if len(shared) >= 3 and all(math.isclose(ratio, shared[0][1], rel_tol=1e-8) for _, ratio in shared):
             warnings.append(dict(month=None, site=None, utility=utility, text=(
-                f"Across {len(shared)} months, Indrad {utility.lower()} inputs are consistently "
-                f"{shared[0][1]:.3f}× Dahej inputs. Confirm independent meter and invoice data before comparing site efficiency."
+                f"Across {len(shared)} months, {other_site} {utility.lower()} inputs are consistently "
+                f"{shared[0][1]:.3f}× {base} inputs. Confirm independent meter and invoice data before comparing plant efficiency."
             )))
-    return dict(name=filename, records=records, warnings=warnings)
+    return dict(name=filename, records=records, warnings=warnings, plants=sites)
 
 
 def fiscal_year(month):
@@ -216,17 +220,33 @@ def pct(value, baseline):
     return (value / baseline - 1) * 100 if value is not None and baseline else None
 
 
+def power_sources(records):
+    rows = [r for r in records if r["utility"] == "Power"]
+    sources = {}
+    for index, name in enumerate(SOURCE_NAMES["Power"]):
+        volume = math.fsum(r["volumes"][index] for r in rows)
+        cost = math.fsum(r["costs"][index] for r in rows)
+        sources[name] = dict(volume=volume if rows else None, cost=cost if rows else None,
+                             rate=cost / volume if volume else None)
+    return sources
+
+
 def analyze(dataset, selection=None):
     records = dataset["records"]
     years = sorted({fiscal_year(r["month"]) for r in records}, reverse=True)
     selection = selection or {}
     year = selection.get("year", years[0])
-    site = selection.get("site", "All sites")
-    if year not in years or site not in ("All sites", *SITES):
-        raise ValidationError("Choose an available fiscal year and site.")
-    active_sites = SITES if site == "All sites" else (site,)
+    plants = dataset["plants"]
+    site = selection.get("site", "Total")
+    compare_year = selection.get("compareYear")
+    if year not in years or site not in ("Total", *plants):
+        raise ValidationError("Choose an available fiscal year and plant.")
+    if compare_year is not None and (type(compare_year) is not int or compare_year not in years or compare_year >= year):
+        raise ValidationError("Choose an earlier fiscal year from the workbook.")
+    active_sites = plants if site == "Total" else (site,)
     scope = [r for r in records if fiscal_year(r["month"]) == year]
-    last = max(r["month"] for r in scope)
+    selected_scope = [r for r in scope if r["site"] in active_sites]
+    last = max(r["month"] for r in (selected_scope or scope))
     months = months_between(f"{year}-04", last)
     keyed = {(r["month"], r["site"], r["utility"]): r for r in records}
     expected = [(month, place, kind) for month in months for place in active_sites for kind in UTILITIES]
@@ -247,9 +267,14 @@ def analyze(dataset, selection=None):
     for month in months:
         rows = [r for r in current if r["month"] == month]
         past = [r for r in prior if r["month"] == previous(month)]
-        points.append(dict(month=month, label=month_label(month).split()[0],
+        compare_month = f"{int(month[:4]) + compare_year - year}{month[4:]}" if compare_year is not None else None
+        comparison_rows = [keyed[(compare_month, place, "Power")] for place in active_sites if (compare_month, place, "Power") in keyed]
+        current_power_count = sum(r["utility"] == "Power" for r in rows)
+        points.append(dict(month=month, label=month_label(month).split()[0], powerSources=power_sources(rows),
+                           reportedPower=current_power_count,
+                           compareSources=power_sources(comparison_rows if len(comparison_rows) == current_power_count == len(active_sites) else []),
                            values=totals(rows), prior=totals(past) if len(past) == len(rows) == len(active_sites) * 2 else totals([])))
-    sites = [dict(name=place, **totals([r for r in scope if r["site"] == place])) for place in SITES]
+    sites = [dict(name=place, **totals([r for r in scope if r["site"] == place and r["month"] in months])) for place in plants]
     mix = []
     for kind in UTILITIES:
         rows = [r for r in current if r["utility"] == kind]
@@ -282,8 +307,8 @@ def analyze(dataset, selection=None):
         difference = now[driver.lower()]["cost"] - before[driver.lower()]["cost"]
         direction = "rose" if change > 0 else "fell" if change < 0 else "held steady"
         magnitude = f" {abs(change):.1f}%" if change else ""
-        findings.append(dict(level="info", title="Utility spend year on year",
-                             text=f"Spend {direction}{magnitude} versus the same months last year. {driver} had the largest absolute swing ({difference:+,.1f} lakh INR). Review cost and volume together in Trends."))
+        findings.append(dict(level="info", title="Utility cost year on year",
+                             text=f"Cost {direction}{magnitude} versus the same months last year. {driver} had the largest absolute swing ({difference:+,.1f} lakh INR). Review cost and volume together in Trends."))
     if not complete:
         findings.insert(0, dict(level="warning", title="Incomplete period coverage",
                                 text=f"{len(expected) - len(current)} site-utility month records are missing. Totals reflect reported data. Fill the gaps before comparing periods."))
@@ -293,7 +318,8 @@ def analyze(dataset, selection=None):
     warnings = [w["text"] for w in dataset["warnings"] if (w["month"] is None or w["month"] in months)
                 and (w["site"] is None or w["site"] in active_sites)]
     details = [dict(**r, **totals([r])[r["utility"].lower()]) for r in current]
-    return dict(year=year, years=years, site=site, fiscal=fiscal_label(year), points=points, totals=now, prior=before,
+    return dict(year=year, years=years, site=site, plants=plants, compareYear=compare_year,
+                powerSources=power_sources(current), fiscal=fiscal_label(year), points=points, totals=now, prior=before,
                 delta=delta, sites=sites, mix=mix, findings=findings, warnings=warnings, details=details,
                 coverage=dict(months=len(months), records=len(current), expected=len(expected), complete=complete, comparable=comparable),
                 period=f"{month_label(months[0])} – {month_label(months[-1])}" if len(months) > 1 else month_label(months[0]),

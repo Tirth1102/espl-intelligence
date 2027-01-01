@@ -1,631 +1,719 @@
-const byId = id => document.getElementById(id);
-const paths = {
-  logo: 'M3 20h18M6 16v-4m6 4V8m6 8V4',
-  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-  trend: 'M3 3v18h18M7 15l4-4 4 2 5-6M16 7h4v4',
-  sites: 'M3 21h18M5 21V9l7-4v16M12 21V3l7 4v14M8 13h1m-1 4h1m6-6h1m-1 4h1m-1 4h1',
-  list: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h7',
-  file: 'M5 3h9l5 5v13H5zM14 3v5h5M8 12h8m-8 4h8',
-  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
-  download: 'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',
-  upload: 'M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4',
-  calendar: 'M4 6h16v15H4zM8 3v6m8-6v6M4 11h16',
-  down: 'm6 9 6 6 6-6',
-  right: 'm9 6 6 6-6 6',
-  arrow: 'M4 12h15m-6-6 6 6-6 6',
-  check: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm-5-10 3 3 6-6',
-  wallet: 'M3 7a2 2 0 0 1 2-2h13v3M3 7v11a2 2 0 0 0 2 2h15V8H5a2 2 0 0 1-2-1zm17 5h-5v4h5',
-  bolt: 'M13 2 4 14h7l-1 8 10-12h-7z',
-  steam: 'M5 21h14M7 17c3-3-3-4 0-8m5 8c4-3-4-5 0-12m5 12c3-3-3-4 0-8',
-  gauge: 'M4 18a9 9 0 1 1 16 0zm8-3 4-5',
-  alert: 'M12 3 2 21h20zM12 9v5m0 3v.2',
-  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm0-11v6m0-10v.2',
-  close: 'm6 6 12 12M18 6 6 18',
-  menu: 'M4 6h16M4 12h16M4 18h16',
-};
-const icon = name => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+const el = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const fmt = (value, digits = 1) => value == null ? "—" : new Intl.NumberFormat("en-IN", {
-  minimumFractionDigits: digits, maximumFractionDigits: digits,
-}).format(value);
-const monthFmt = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
-const month = value => monthFmt.format(new Date(`${value}-01T00:00:00Z`));
-const yearLabel = value => `FY ${value}–${String(value + 1).slice(-2)}`;
-const routes = {
-  overview: ["Overview", "Executive overview", "Power and steam performance across Dahej and Indrad.", "grid"],
-  trends: ["Trends", "Utility trends", "Review monthly spend, weighted rates and reported volumes.", "trend"],
-  sites: ["Site comparison", "Site comparison", "Compare reported utility costs, consumption and rates for both plants.", "sites"],
-  summary: ["Executive summary", "Executive summary", "Review the largest cost movements, rate exceptions and recommended actions.", "list"],
-  sources: ["Data sources", "Data sources", "Upload and validate the monthly utilities workbook.", "folder"],
-  reports: ["Reports", "Management reports", "Download the current fiscal year and site selection.", "download"],
+const number = (value, digits = 1) => value == null ? "—" : new Intl.NumberFormat("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+const fy = year => `FY ${year}–${String(year + 1).slice(-2)}`;
+const fmtMonth = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+const monthName = key => fmtMonth.format(new Date(`${key}-01T00:00:00Z`));
+const sources = ["Grid", "Green", "DG"];
+const sourceColors = ["--grid-line", "--green-line", "--diesel-line"];
+const older = ["#617791", "#608477", "#93794F"];
+const routes = { overview: "Overview", trends: "Power trends", plants: "Plant comparison", summary: "Executive summary" };
+const icons = {
+  overview: "M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z",
+  trends: "M4 4v16h16M7 15l4-4 3 2 5-6m-3 0h3v3",
+  bar: "M4 20h16M6 17v-5m6 5V8m6 9V4",
+  plants: "M3 21h18M5 21V9l6 3V7l6 4V3h3v18M8 16h1m4 0h1m3 0h1",
+  summary: "M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6",
+  cost: "M3 5h16v14H3zM14 10h7v5h-7z",
+  bolt: "M13 2 4 14h7l-1 8 10-12h-7z",
+  steam: "M5 21h14M7 17c3-3-3-4 0-8m5 8c4-3-4-5 0-12m5 12c3-3-3-4 0-8",
+  rate: "M4 18a9 9 0 1 1 16 0zm8-3 4-5",
+  upload: "M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4",
+  logout: "M11 4H4v16h7m1-8h8m-3-3 3 3-3 3",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  calendar: "M4 6h16v15H4zM8 3v6m8-6v6M4 11h16",
+  alert: "M12 3 2 21h20zM12 9v5m0 3v.2",
+  info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm0-11v6m0-10v.2",
+  close: "m6 6 12 12M18 6 6 18",
 };
-const state = {
-  source: null, analysis: null, chart: "cost", route: "overview",
-  loading: false, upload: null, activeFile: null, uploadLimit: 4_000_000,
+const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${icons[name]}"/></svg>`;
+const metrics = {
+  volume: { label: "Monthly power consumption", unit: "Lakh kWh", tab: "Consumption" },
+  cost: { label: "Monthly power cost", unit: "₹ lakh", tab: "Cost" },
+  rate: { label: "Monthly power rate", unit: "₹/kWh", tab: "Rate" },
 };
-let activeCharts;
-let toastTimer;
-const colors = { Power: "#2864b4", Steam: "#16a6a0", Prior: "#98a8bc" };
+const state = { signedIn: false, source: null, a: null, file: null, pending: null, busy: false, limit: 4_000_000, metric: "volume", chartView: "line", mix: "year", focus: {} };
+let charts, timer;
+const mobileNav = matchMedia("(max-width: 760px)");
+const limitText = () => `${state.limit / 1_000_000} MB`;
+const currentPage = () => Object.hasOwn(routes, location.hash.slice(1)) ? location.hash.slice(1) : "overview";
 
-function route() {
-  const name = location.hash.slice(1);
-  return Object.hasOwn(routes, name) ? name : "overview";
-}
-
-async function request(path, data, file) {
-  const options = data || file ? {
-    method: "POST",
-    headers: { "X-Utilities-Request": "1", "Content-Type": file ? "application/octet-stream" : "application/json" },
-    body: file ?? JSON.stringify(data),
-  } : {};
-  if (file) options.headers["X-Workbook-Name"] = encodeURIComponent(file.name);
+async function request(path, { payload, file, scope } = {}) {
+  if (scope) path += `?${new URLSearchParams(scope)}`;
+  const options = { cache: "no-store" };
+  if (payload || file) {
+    options.method = "POST";
+    options.headers = { "X-Utilities-Request": "1", "Content-Type": file ? "application/octet-stream" : "application/json" };
+    if (file) options.headers["X-Workbook-Name"] = encodeURIComponent(file.name);
+    options.body = file ?? JSON.stringify(payload);
+  }
   const response = await fetch(path, options);
   if (!response.ok) {
     const issue = await response.json().catch(() => ({}));
+    if (response.status === 401 && path !== "/api/login") setSession(false, "Your session ended. Sign in to continue.");
     throw new Error(issue.error ?? "The request could not be completed.");
   }
   return response;
 }
 
-function notify(text, error = false) {
-  clearTimeout(toastTimer);
-  const toast = byId("toast");
-  toast.textContent = text;
-  toast.classList.toggle("error", error);
-  toast.hidden = false;
-  toastTimer = setTimeout(() => { toast.hidden = true; }, error ? 7000 : 3800);
-}
-
-function pillButton(label, glyph, action, primary = false) {
-  return `<button type="button" class="button ${primary ? "primary" : ""}" data-action="${action}">${icon(glyph)}${label}</button>`;
-}
-
-function navigation() {
-  function link(page) {
-    const [label, , , glyph] = routes[page];
-    return `<a class="nav-link" href="#${page}" aria-label="${label}" title="${label}" ${state.route === page ? 'aria-current="page"' : ""}>${icon(glyph)}<span>${label}</span></a>`;
+function setSession(signedIn, message = "") {
+  Object.assign(state, { signedIn, a: null, source: null, file: null, pending: null, busy: false, metric: "volume", chartView: "line", mix: "year", focus: {} });
+  clearTimeout(timer);
+  el("toast").hidden = true;
+  el("toast").textContent = "";
+  el("initial").hidden = true;
+  el("login").hidden = signedIn;
+  el("workspace").hidden = !signedIn;
+  el("login-message").textContent = message;
+  el("password").value = "";
+  el("workbook-input").value = "";
+  setNavigation(false);
+  el("dashboard-status").textContent = "";
+  if (el("upload-dialog").open) el("upload-dialog").close();
+  if (signedIn) {
+    history.replaceState(null, "", location.pathname);
+    render();
+  } else {
+    charts?.disconnect();
+    el("main").replaceChildren();
+    document.title = "Sign in | Envolta SheetPulse";
+    el("user-id").value = "";
+    el("user-id").focus({ preventScroll: true });
   }
-  byId("sidebar").innerHTML = `
-    <a href="#overview" class="brand" aria-label="ESPL Intelligence dashboard"><div class="logo">${icon("logo")}</div>
-      <div><strong>ESPL Intelligence</strong><small>Utilities Reporting</small></div></a>
-    <nav aria-label="Primary">
-      <div class="nav-group"><p class="nav-caption">Analytics</p>${["overview", "trends", "sites", "summary"].map(link).join("")}</div>
-      <div class="nav-group"><p class="nav-caption">Workspace</p>${["sources", "reports"].map(link).join("")}</div>
-    </nav>
-    <div class="sidebar-bottom"><a href="#sources" class="sidebar-source" aria-label="View active workbook">
-      <div class="source-avatar">${icon("file")}</div><div><strong>${state.source?.demo ? "Demo workbook" : "Active workbook"}</strong><small>${state.source ? `${state.source.records} validated records` : "Utilities workspace"}</small></div>
-    </a></div>`;
-  byId("topbar").innerHTML = `
-    <div class="bread"><button type="button" data-action="menu" class="icon-button menu-toggle" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false">${icon("menu")}</button>
-      <span>Workspace</span>${icon("right")}<strong>${routes[state.route][0]}</strong></div>
-    <div class="actions">${pillButton("Upload Excel", "upload", "upload")}
-      <details class="export-menu"><summary class="button primary">${icon("download")}Export report${icon("down")}</summary>
-        <div class="export-list">${["pdf", "xlsx"].map(type => `<button type="button" data-action="${type}">${icon("file")}${type === "pdf" ? "Download PDF" : "Download Excel"}</button>`).join("")}</div>
-      </details>
-    </div>`;
 }
 
-function filterBar(a) {
-  const select = (id, glyph, label, options, selected) => `<label class="select-wrap">
-    <span class="leading">${icon(glyph)}</span><select id="${id}" aria-label="${label}" ${state.loading ? "disabled" : ""}>
-    ${options.map(([value, text]) => `<option value="${esc(value)}"${value === selected ? " selected" : ""}>${esc(text)}</option>`).join("")}
-    </select><span class="trailing">${icon("down")}</span></label>`;
-  return `<div class="filter">
-    <div class="filter-controls">
-      ${select("filter-year", "calendar", "Fiscal year", a.years.map(y => [y, yearLabel(y)]), a.year)}
-      ${state.route === "sites" ? "" : select("filter-site", "sites", "Site", ["All sites", "Dahej", "Indrad"].map(s => [s, s]), a.site)}
-    </div>
-    <div class="filter-caption ${a.coverage.complete ? "" : "incomplete"}">${icon(a.coverage.complete ? "check" : "alert")}
-    ${a.coverage.complete ? `${a.coverage.months} of 12 months reported` : `${a.coverage.records} of ${a.coverage.expected} records reported`}</div>
+function toast(message, error = false) {
+  const target = el("toast");
+  target.textContent = message;
+  target.classList.toggle("error", error);
+  target.hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(() => target.hidden = true, 4500);
+}
+
+function selector(id, label, options, value) {
+  return `<label for="${id}">${label}<select id="${id}" aria-label="${label}" ${state.busy ? "disabled" : ""}>${options.map(([key, title]) =>
+    `<option value="${esc(key)}" ${String(key) === String(value ?? "") ? "selected" : ""}>${esc(title)}</option>`).join("")}</select></label>`;
+}
+
+function filters(a) {
+  const yearOptions = a.years.map(y => [y, fy(y)]);
+  return `<section class="filters" aria-label="Dashboard filters" aria-busy="${state.busy}">
+    ${currentPage() === "plants" ? "" : selector("plant", "Plant", ["Total", ...a.plants].map(plant => [plant, plant]), a.site)}
+    ${selector("year", "Fiscal year", yearOptions, a.year)}
+    ${currentPage() === "overview" || currentPage() === "trends" ? selector("compare", "Compare with", [["", "None"], ...yearOptions.filter(([y]) => y < a.year)], a.compareYear) : ""}
+    <small class="coverage ${a.coverage.complete ? "" : "incomplete"}">${icon(a.coverage.complete ? "calendar" : "alert")}
+      <span>${esc(a.period)} · ${a.coverage.complete ? `${a.coverage.months} of 12 months reported` : `${a.coverage.records} of ${a.coverage.expected} expected records · partial totals`}</span></small>
+  </section>`;
+}
+
+function overviewHero() {
+  return '<section class="hero"><div><h1>Utilities overview</h1><p>Excel-to-Dashboard Studio</p></div></section>';
+}
+
+function cardMetrics(a) {
+  const t = a.totals;
+  const items = [
+    ["Total Utility Cost", t.spend, "₹ lakh", a.delta.spend, "cost"],
+    ["Total Power Consumption", t.power.cost === null ? null : t.power.volume / 10, "GWh", a.delta.powerVolume, "bolt"],
+    ["Total Steam Consumption", t.steam.cost === null ? null : t.steam.volume, "tonnes", a.delta.steamVolume, "steam"],
+    ["Power Rate", t.power.rate, "₹/kWh", a.delta.power, "rate"],
+  ];
+  return `<section class="kpis" aria-label="Key performance indicators">${items.map(([title, value, unit, delta, glyph]) => {
+    const tone = glyph === "cost" || glyph === "rate" ? (delta > 0 ? "rising" : delta < 0 ? "falling" : "") : "";
+    return `<article class="panel kpi"><div class="kpi-head"><span class="metric-icon">${icon(glyph)}</span><h2>${title}</h2></div>
+    <p class="metric-value"><span>${number(value, glyph === "steam" ? 0 : 2)}</span> <small>${unit}</small></p>
+    <p class="delta">${delta === null ? "Prior-year comparison unavailable" : `<strong class="${tone}">${delta > 0 ? "+" : ""}${number(delta)}%</strong> vs same months last year`}</p></article>`;
+  }).join("")}</section>`;
+}
+
+function sourceLegend(metric) {
+  return sources.map((name, i) => `<button class="legend-key" type="button" data-source="${name}" data-source-metric="${metric}"
+    aria-pressed="${state.focus[metric] === name}" data-dimmed="${Boolean(state.focus[metric] && state.focus[metric] !== name)}"
+    title="Focus on ${name}. Select again to show all sources."><i class="swatch source-${i}" aria-hidden="true"></i>${name}</button>`).join("");
+}
+
+function chartViewControl() {
+  return `<div class="segments chart-view" role="group" aria-label="Chart view">
+    <button type="button" data-chart-view="line" aria-pressed="${state.chartView === "line"}">${icon("trends")}Line</button>
+    <button type="button" data-chart-view="bar" aria-pressed="${state.chartView === "bar"}">${icon("bar")}Bar</button>
   </div>`;
 }
 
-function movement(value, cost) {
-  if (value == null) return '<span>Comparison unavailable</span>';
-  const tone = cost && value !== 0 ? value > 0 ? "up-cost" : "down-cost" : "";
-  return `<span class="change ${tone}">${value > 0 ? "↑ +" : value < 0 ? "↓ −" : ""}${fmt(Math.abs(value))}%</span><span>vs same period last year</span>`;
-}
-
-function cards(a) {
-  const t = a.totals;
-  const items = [
-    ["Total utility spend", t.spend, "lakh", 2, "wallet", "", a.delta.spend, true, "₹"],
-    ["Power consumed", t.power.cost == null ? null : t.power.volume / 10, "GWh", 2, "bolt", "", a.delta.powerVolume, false, ""],
-    ["Steam produced", t.steam.cost == null ? null : t.steam.volume, "tonnes", 0, "steam", "teal", a.delta.steamVolume, false, ""],
-    ["Weighted power rate", t.power.rate, "/ kWh", 2, "gauge", "purple", a.delta.power, true, "₹"],
-  ];
-  if (state.route === "trends" || state.route === "summary") {
-    items.splice(2, 1, ["Weighted steam rate", t.steam.rate, "/ kg", 2, "steam", "teal", a.delta.steam, true, "₹"]);
-  }
-  return `<section class="cards" aria-label="Key performance indicators">${items.map(([label, value, unit, digits, glyph, tone, delta, cost, prefix]) => `
-    <article class="card"><div class="card-top"><div class="tile ${tone}">${icon(glyph)}</div>${label}</div>
-      <div class="value">${value == null ? "—" : prefix + fmt(value, digits)} <small>${unit}</small></div>
-      <div class="card-foot">${movement(delta, cost)}</div></article>`).join("")}</section>`;
-}
-
-function trendPanel() {
-  const isCost = state.chart === "cost";
-  const isPower = state.chart === "power";
-  const legend = isCost ? [["Power", "power"], ["Steam", "steam"]] : [[isPower ? "Power" : "Steam", isPower ? "power" : "steam"], ["Prior year", "prior"]];
-  return `<section class="panel">
-    <div class="panel-head"><div>
-      <h2>${isCost ? "Monthly utility spend" : isPower ? "Monthly power rate" : "Monthly steam rate"}</h2>
-      <p>${isCost ? "Power and steam costs in ₹ lakh" : isPower ? "Weighted cost in ₹ per kWh" : "Weighted cost in ₹ per kg"}</p></div>
-      <div class="segmented" aria-label="Chart metric">${[["cost", "Spend"], ["power", "Power rate"], ["steam", "Steam rate"]].map(([key, text]) =>
-        `<button type="button" data-chart="${key}" aria-pressed="${state.chart === key}">${text}</button>`).join("")}</div>
-    </div>
-    <div class="chart-legend">${legend.map(([label, tone]) => `<span><i class="dot ${tone}"></i>${label}</span>`).join("")}</div>
-    <div class="chart-area"><canvas id="trend-chart" class="trend-canvas" tabindex="0" role="img" aria-label="Monthly trend chart. Use the left and right arrow keys to review points."></canvas><div id="chart-tooltip" class="tooltip" aria-live="polite" hidden></div></div>
+function trendPanel(metric, interactive = false) {
+  const { a } = state;
+  const { label, unit } = metrics[metric];
+  const view = state.chartView;
+  return `<section class="panel chart-panel"><div class="section-head"><div><h2>${label}</h2><p>${unit} by source · Green uses the workbook’s Solar columns</p></div>
+  ${interactive ? `<div class="chart-controls"><div class="segments" role="group" aria-label="Chart metric">${Object.entries(metrics).map(([key, item]) =>
+    `<button data-metric="${key}" type="button" aria-pressed="${key === metric}">${item.tab}</button>`).join("")}</div>${chartViewControl()}</div>` : ""}</div>
+  <div class="legend">${sourceLegend(metric)}${a.compareYear ? `<span class="legend-key"><i class="swatch prior ${view === "bar" ? "prior-bar" : ""}" aria-hidden="true"></i>${fy(a.compareYear)} comparison</span>` : ""}</div>
+  <div class="chart-area"><canvas data-chart="${metric}" data-view="${view}" tabindex="0" role="img" aria-label="${label}, ${view} chart. Use arrow keys to inspect values by month."></canvas><div class="tooltip" role="status" hidden></div></div>
   </section>`;
 }
 
-function spendPanel(a) {
-  const spend = a.totals.spend;
-  return `<section class="panel">
-    <div class="panel-head"><div><h2>Spend breakdown</h2><p>Share of total utility cost</p></div></div>
-    <div class="donut"><canvas id="donut-chart" role="img" aria-label="Power and steam spend shares are listed below."></canvas>
-      <div class="donut-label"><strong>${spend == null ? "—" : "₹" + fmt(spend, 0)}</strong><small>Total spend in lakh</small></div>
-    </div>
-    ${["Power", "Steam"].map(label => {
-      const amount = a.totals[label.toLowerCase()].cost;
-      return `<div class="mix-line"><span class="mix-name"><i class="dot ${label.toLowerCase()}"></i>${label}</span>
-        <span class="mix-amount">${amount == null ? "—" : "₹" + fmt(amount, 1)}<span class="mix-share">${spend && amount != null ? fmt(amount / spend * 100) + "%" : "—"}</span></span></div>`;
-    }).join("")}
-  </section>`;
+function mixVolumes(a) {
+  const point = a.points.find(p => p.month === state.mix);
+  return point ? point.powerSources : a.powerSources;
 }
 
-function findingsPanel(a, expanded = false) {
-  return `<section class="panel insights">
-    <div class="panel-head"><div><h2>${expanded ? "Findings and actions" : "Executive insights"}</h2>
-      <p>${expanded ? "Matched monthly rates and year-on-year spend" : "Key movements for management review"}</p></div>
-      ${expanded ? "" : `<a href="#summary" class="text-link">View summary ${icon("arrow")}</a>`}</div>
-    <div class="${expanded ? "stacked-findings" : "insight-grid"}">${(expanded ? a.findings : a.findings.slice(0, 3)).map(finding => `
-      <article class="finding"><div class="tile ${finding.level === "critical" ? "red" : finding.level === "warning" ? "amber" : ""}">${icon(finding.level === "info" ? "trend" : "alert")}</div>
-        <div><strong>${esc(finding.title)}</strong>${finding.level === "critical" ? '<span class="severity">Critical</span>' : finding.level === "warning" ? '<span class="severity warning">Warning</span>' : ""}<p>${esc(finding.text)}</p></div></article>`).join("")}</div>
-    ${expanded ? '<p class="data-note">Rate exceptions flag increases of 10% or more versus the same month last year. Increases of 25% or more are marked critical. Each utility shows its largest flagged increase.</p>' : ""}
-  </section>`;
+function mixPanel(a) {
+  const volumes = mixVolumes(a);
+  const total = sources.reduce((sum, name) => sum + (volumes[name].volume ?? 0), 0);
+  return `<section class="panel mix-panel"><div class="section-head"><div><h2>Power mix</h2><p>Consumption by source</p></div>
+    ${selector("mix", "Period", [["year", a.fiscal], ...a.points.map(p => [p.month, monthName(p.month)])], state.mix)}</div>
+    <div class="donut-chart"><canvas id="mix-chart" role="img" ${total > 0 ? 'tabindex="0" aria-label="Power consumption by source. Use left and right arrow keys to inspect slices."' : 'aria-label="Power consumption by source is unavailable."'}></canvas>
+      <div aria-hidden="true"><strong id="mix-value">${total > 0 ? number(total) : "—"}</strong><small id="mix-label">Lakh kWh</small></div></div>
+    <div class="mix-list">${sources.map((name, i) => `<button type="button" class="mix-item" data-mix-source="${i}" aria-pressed="false" ${volumes[name].volume > 0 ? "" : "disabled"}>
+      <span class="legend-key"><i class="swatch mix-source-${i}" aria-hidden="true"></i>${name}</span>
+      <strong>${number(volumes[name].volume, 2)}</strong><small>${total && volumes[name].volume !== null ? number(volumes[name].volume / total * 100) + "%" : "—"}</small></button>`).join("")}</div>
+    <p id="mix-status" class="visually-hidden" role="status"></p>
+    ${!total ? '<p class="muted">No positive power consumption for this period.</p>' : ""}</section>`;
 }
 
-function table(headers, entries) {
-  return `<div class="table-wrap" tabindex="0"><table><thead><tr>${headers.map((header, i) => `<th scope="col" class="${i ? "num" : ""}">${esc(header)}</th>`).join("")}</tr></thead>
-    <tbody>${entries.map(entry => `<tr>${entry.map((cell, i) => `<td class="${i ? "num" : ""}">${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+function table(headers, rows, label) {
+  return `<div class="table-wrap" tabindex="0" role="region" aria-label="${esc(label)}"><table><thead><tr>${headers.map(h => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>
+    ${rows.map(row => `<tr><th scope="row">${esc(row[0])}</th>${row.slice(1).map(value => `<td>${esc(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
-function notes(a) {
-  return a.warnings.length ? `<section class="panel"><div class="panel-head"><div><h2>Data quality notes</h2></div></div>
-    <div class="data-note">${a.warnings.map(note => `<p>${esc(note)}</p>`).join("")}</div></section>` : "";
+function trendDetail(a) {
+  return `<details class="panel detail"><summary>Monthly source values</summary>
+    ${Object.entries(metrics).map(([key, metric]) => `<h3>${metric.label} (${metric.unit})</h3>${table(["Month", ...sources, ...(a.compareYear ? sources.map(s => s + " · " + fy(a.compareYear)) : [])],
+    a.points.map(p => [monthName(p.month), ...sources.map(s => number(p.powerSources[s][key], 2)), ...(a.compareYear ? sources.map(s => number(p.compareSources[s][key], 2)) : [])]), metric.label)}`).join("")}</details>`;
 }
 
-function trends(a) {
-  return `${cards(a)}<div class="panel-stack">${trendPanel()}
-    <section class="panel"><div class="panel-head"><div><h2>Monthly performance</h2><p>Reported values and matched prior-year spend</p></div></div>
-      ${table(["Month", "Power spend, ₹ lakh", "Steam spend, ₹ lakh", "Total spend, ₹ lakh", "Prior spend, ₹ lakh", "Power rate, ₹/kWh", "Steam rate, ₹/kg"],
-        a.points.map(p => [month(p.month), fmt(p.values.power.cost, 2), fmt(p.values.steam.cost, 2), fmt(p.values.spend, 2),
-          fmt(p.prior.spend, 2), fmt(p.values.power.rate, 2), fmt(p.values.steam.rate, 2)]))}</section>
-    <section class="panel"><div class="panel-head"><div><h2>Cost and volume by source</h2><p>Quantities in lakh kWh for power and tonnes for steam</p></div></div>
-      ${table(["Source", "Utility", "Quantity", "Cost, ₹ lakh", "Rate, ₹/kWh or ₹/kg"],
-        a.mix.map(row => [row.name, row.utility, fmt(row.volume, 2), fmt(row.cost, 2), fmt(row.rate, 2)]))}</section></div>`;
+function plantsPage(a) {
+  return `<section class="panel"><div class="section-head"><div><h2>Utility metrics by plant</h2>
+    <p>${a.plants.length} ${a.plants.length === 1 ? "plant" : "plants"}</p></div></div>${table(["Plant", "Power cost (₹ lakh)", "Steam cost (₹ lakh)", "Power (GWh)", "Steam (tonnes)", "Power rate (₹/kWh)"],
+    a.sites.map(p => [p.name, number(p.power.cost, 2), number(p.steam.cost, 2), number(p.power.cost === null ? null : p.power.volume / 10, 2),
+      number(p.steam.cost === null ? null : p.steam.volume, 2), number(p.power.rate, 2)]), "Plant operating metrics")}</section>`;
 }
 
-function sites(a) {
-  const metric = (record, key, property, scale = 1) => fmt(record[key].cost == null ? null : (record[key][property] == null ? null : record[key][property] * scale), 2);
-  return `<div class="panel-stack"><section class="panel"><div class="panel-head"><div><h2>Utility spend by site</h2><p>Power and steam costs in ₹ lakh</p></div></div>
-    <div class="chart-legend"><span><i class="dot"></i>Power</span><span><i class="dot steam"></i>Steam</span></div>
-    <div class="site-bars">${a.sites.map((site, i) =>
-      `<div><div class="bar-label"><strong>${site.name}</strong><span>${site.spend == null ? "—" : "₹" + fmt(site.spend, 2) + " lakh"}</span></div>
-        <div class="bar-track"><canvas id="site-bar-${i}" role="img" aria-label="${site.name} power and steam spend, detailed below"></canvas></div></div>`).join("")}</div></section>
-    <section class="panel"><div class="panel-head"><div><h2>Site operating metrics</h2><p>Weighted rates use reported costs and volumes</p></div></div>
-      ${table(["Site", "Power spend, ₹ lakh", "Steam spend, ₹ lakh", "Power, GWh", "Steam, tonnes", "Power rate, ₹/kWh", "Steam rate, ₹/kg"],
-        a.sites.map(s => [s.name, fmt(s.power.cost, 2), fmt(s.steam.cost, 2), metric(s, "power", "volume", .1),
-          metric(s, "steam", "volume"), metric(s, "power", "rate"), metric(s, "steam", "rate")]))}</section>${notes(a)}</div>`;
-}
-
-function sources(a) {
-  const source = state.source;
-  return `<div class="panel-stack"><section class="panel">
-    <div class="panel-head"><div><h2>Active workbook</h2><p>${source.demo ? "Supplied demonstration data" : "Validated upload for this session"}</p></div></div>
-    <div class="source-file"><div class="tile teal">${icon("file")}</div><div><strong>${esc(source.name)}</strong>
-    <p>${source.records} monthly site-utility records · ${month(source.first)} to ${month(source.last)} · ${source.warningCount} validation notes</p></div></div>
-    <div class="source-actions">${pillButton("Upload workbook", "upload", "upload", true)}${pillButton("Download blank template", "download", "template")}
-      ${source.demo ? "" : pillButton("Load demo workbook", "folder", "demo")}</div></section>
-    <section class="panel"><div class="panel-head"><div><h2>Template requirements</h2><p>Excel .xlsx files up to ${uploadLimitLabel()}</p></div></div>
-      ${table(["Utility", "Required worksheets", "Quantity unit", "Cost unit"], [
-        ["Power", "POWER-Dahej, POWER-Indrad", "Lakh kWh", "Lakh INR"],
-        ["Steam", "STEAM-Dahej, STEAM-Indrad", "Tonnes", "Lakh INR"],
-      ])}<p class="data-note">Keep the column headers and units in place. Enter one record per month per sheet, using an Excel date on the first of the month. Enter zero for unused sources and leave future months empty. Save the workbook in Excel after recalculating any input formulas.</p>
-      <p class="data-note">The dashboard recalculates totals and weighted rates from source quantities and costs. ${source.token === "upload" ? "The workbook is available for the current browser tab. Refreshing the dashboard reloads the demo." : "The dashboard reads saved input values from the workbook."}</p></section>${notes(a)}</div>`;
-}
-
-function reports() {
-  return `<div class="reports">${[
-    ["Executive PDF", "Presentation-ready KPI summary, monthly spend chart, recommendations and reporting notes.", "pdf", "Download PDF"],
-    ["Excel analysis", "Formatted executive summary, monthly performance, traceable input rows and review items.", "xlsx", "Download Excel"],
-  ].map(([title, description, action, label]) => `<section class="panel report-card"><div class="tile ${action === "xlsx" ? "teal" : ""}">${icon("file")}</div>
-    <h2 class="section-title">${title}</h2><p>${description}</p>${pillButton(label, "download", action, true)}</section>`).join("")}</div>`;
+function summaryPage(a) {
+  const levels = [["critical", "Critical"], ["warning", "Warning"], ["info", "Review"]];
+  const findings = levels.flatMap(([key, label]) => a.findings.filter(f => f.level === key).map(f =>
+    `<article class="finding ${key}"><span class="severity">${icon(key === "info" ? "info" : "alert")}${label}</span>
+      <div><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></div></article>`)).join("");
+  return `<section class="panel"><h2>Findings and actions</h2><div class="findings">${findings || "<p>No exceptions available for this selection.</p>"}</div></section>
+    ${a.warnings.length ? `<section class="panel notes"><h2>Workbook validation notes</h2><ul>${a.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></section>` : ""}`;
 }
 
 function render() {
-  const a = state.analysis;
-  const [label, title, subhead] = routes[state.route];
-  navigation();
-  document.title = `${label} | ESPL Intelligence`;
-  if (!a) return;
-  const view = {
-    overview: () => `${cards(a)}<div class="chart-grid">${trendPanel()}${spendPanel(a)}</div>${findingsPanel(a)}`,
-    trends: () => trends(a),
-    sites: () => sites(a),
-    summary: () => `${cards(a)}<div class="panel-stack">${findingsPanel(a, true)}${notes(a)}</div>`,
-    sources: () => sources(a),
-    reports,
-  };
-  byId("main").innerHTML = `<div class="page-head"><div><h1>${title}</h1><p>${subhead}</p></div>
-    <div class="period-note">${icon("calendar")}${a.period}</div></div>
-    ${state.route === "sources" ? "" : filterBar(a)}
-    ${view[state.route]()}
-    <footer class="footer"><span>Source: ${esc(state.source.name)}</span>
-      <span>${a.coverage.comparable ? "Comparison: " + a.comparison : "Matched prior-year baseline unavailable"}</span></footer>`;
-  attachCharts();
-}
-
-function canvasContext(canvas) {
-  const width = canvas.clientWidth, height = canvas.clientHeight;
-  const pixel = window.devicePixelRatio || 1;
-  canvas.width = width * pixel;
-  canvas.height = height * pixel;
-  const context = canvas.getContext("2d");
-  context.scale(pixel, pixel);
-  return { context, width, height };
-}
-
-function chartSeries() {
-  const mode = state.chart;
-  if (mode === "cost") return [
-    { name: "Power", values: state.analysis.points.map(p => p.values.power.cost) },
-    { name: "Steam", values: state.analysis.points.map(p => p.values.steam.cost) },
-  ];
-  const name = mode === "power" ? "Power" : "Steam";
-  return [
-    { name, values: state.analysis.points.map(p => p.values[mode].rate) },
-    { name: "Prior", values: state.analysis.points.map(p => p.prior[mode].rate) },
-  ];
-}
-
-function drawTrend(canvas, series, selected = -1) {
-  const { context: c, width, height } = canvasContext(canvas);
-  const bounds = { left: 45, right: width - 15, top: 12, bottom: height - 26 };
-  const max = Math.max(0, ...series.flatMap(line => line.values.filter(value => value !== null)));
-  const rough = max / 4 || 1;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].find(candidate => candidate * power >= rough) * power;
-  const points = state.analysis.points;
-  const x = i => bounds.left + (bounds.right - bounds.left) * (points.length === 1 ? .5 : i / (points.length - 1));
-  const y = value => bounds.bottom - (bounds.bottom - bounds.top) * value / (step * 4);
-  c.font = '11px Inter, "Segoe UI", sans-serif';
-  c.fillStyle = "#56667b";
-  for (let tick = 0; tick <= 4; tick++) {
-    const py = y(tick * step);
-    c.beginPath();
-    c.strokeStyle = "#e5ebf2";
-    c.moveTo(bounds.left, py);
-    c.lineTo(bounds.right, py);
-    c.stroke();
-    c.textAlign = "right";
-    c.fillText(fmt(tick * step, step >= 1 ? 0 : 2), bounds.left - 7, py + 4);
+  if (!state.signedIn) return;
+  const page = currentPage(), a = state.a;
+  document.title = `${routes[page]} | Envolta SheetPulse`;
+  el("breadcrumb").textContent = routes[page];
+  for (const link of el("navigation").querySelectorAll("a")) {
+    if (link.hash === `#${page}`) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   }
-  const stride = Math.max(1, Math.ceil(points.length / Math.max(1, Math.floor((width - 55) / 44))));
-  c.textAlign = "center";
-  points.forEach((point, i) => {
-    if (i % stride === 0) c.fillText(point.label, x(i), height - 8);
+  if (!a) {
+    const heading = page === "overview" ? overviewHero() : `<div class="page-heading"><h1>${routes[page]}</h1></div>`;
+    el("main").innerHTML = `${heading}<section class="panel empty"><span class="metric-icon">${icon("upload")}</span><h2>Upload a workbook to begin</h2>
+      <p>Select a Power and Steam Excel workbook to see your plant dashboard.</p>
+      <div class="empty-actions"><button type="button" class="primary" data-action="upload">Upload Excel</button><button type="button" class="secondary" data-action="template">Download template</button></div></section>`;
+    charts?.disconnect();
+    return;
+  }
+  const heading = page === "overview" ? overviewHero() :
+    `<div class="page-heading"><h1>${routes[page]}</h1>${page === "trends" ? chartViewControl() : ""}</div>`;
+  const content = {
+    overview: () => `${cardMetrics(a)}<div class="overview-grid">${trendPanel(state.metric, true)}${mixPanel(a)}</div>`,
+    trends: () => `${Object.keys(metrics).map(key => trendPanel(key)).join("")}${trendDetail(a)}`,
+    plants: () => plantsPage(a),
+    summary: () => summaryPage(a),
+  }[page]();
+  el("main").innerHTML = `${heading}${filters(a)}${content}<footer>Workbook: ${esc(state.source.name)} · ${state.source.records} monthly plant-utility records</footer>`;
+  drawCharts();
+}
+
+function context(canvas) {
+  const width = canvas.clientWidth, height = canvas.clientHeight, scale = window.devicePixelRatio || 1;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  return { ctx, width, height };
+}
+
+function plot(canvas, rows, active) {
+  const { ctx, width, height } = context(canvas);
+  const points = state.a.points;
+  const bars = canvas.dataset.view === "bar";
+  const right = width - 20, top = 13, bottom = height - 28;
+  const max = Math.max(0, ...rows.flatMap(r => r.values.filter(v => v != null)));
+  const base = 10 ** Math.floor(Math.log10(max / 4 || 1));
+  const step = [1, 2, 2.5, 5, 10].find(n => n * base >= max / 4) * base;
+  const ticks = Array.from({ length: 5 }, (_, i) => {
+    const value = i * step;
+    if (value >= 10000) return new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+    if (value && value < .001) return value.toExponential(1);
+    return value === 0 ? "0" : number(value, step >= 4 ? 0 : step >= .5 ? 1 : step >= .05 ? 2 : 3);
   });
-  for (const item of series) {
-    const groups = [];
-    let group = [];
-    item.values.forEach((value, i) => {
-      if (value == null) {
-        if (group.length) groups.push(group);
-        group = [];
-      } else group.push([x(i), y(value)]);
-    });
-    if (group.length) groups.push(group);
-    const isPrior = item.name === "Prior";
-    for (const line of groups) {
-      const [first, last] = [line[0], line.at(-1)];
-      const color = colors[item.name];
-      if (line.length > 1 && !isPrior) {
-        const fill = c.createLinearGradient(0, bounds.top, 0, bounds.bottom);
-        fill.addColorStop(0, color + "27");
-        fill.addColorStop(1, color + "02");
-        c.beginPath();
-        c.moveTo(first[0], bounds.bottom);
-        line.forEach(p => c.lineTo(...p));
-        c.lineTo(last[0], bounds.bottom);
-        c.closePath();
-        c.fillStyle = fill;
-        c.fill();
-      }
-      c.beginPath();
-      c.moveTo(...first);
-      line.slice(1).forEach(p => c.lineTo(...p));
-      c.lineWidth = 2.4;
-      c.strokeStyle = color;
-      c.setLineDash(isPrior ? [5, 4] : []);
-      c.stroke();
-      c.setLineDash([]);
-      for (const point of line) {
-        if (line.length > 12 && (selected < 0 || Math.abs(x(selected) - point[0]) > .5)) continue;
-        c.beginPath();
-        c.arc(...point, 3.4, 0, Math.PI * 2);
-        c.fillStyle = "#fff";
-        c.fill();
-        c.lineWidth = 1.8;
-        c.stroke();
-      }
+  ctx.font = '12px Inter, "Segoe UI", sans-serif';
+  ctx.fillStyle = "#4B6069";
+  const left = Math.max(32, ...ticks.map(tick => ctx.measureText(tick).width + 10));
+  const slot = (right - left) / points.length;
+  const x = i => bars ? left + (i + .5) * slot :
+    left + (right - left) * (points.length === 1 ? .5 : i / (points.length - 1));
+  const y = value => bottom - (bottom - top) * value / (step * 4);
+  for (let i = 0; i <= 4; i++) {
+    const py = y(i * step);
+    ctx.beginPath();
+    ctx.strokeStyle = i ? "#E0E8E7" : "#ABBDBE";
+    ctx.moveTo(left, py);
+    ctx.lineTo(right, py);
+    ctx.stroke();
+    ctx.textAlign = "right";
+    ctx.fillText(ticks[i], left - 7, py + 4);
+  }
+  ctx.textAlign = "center";
+  const stride = Math.max(1, Math.ceil((points.length - (bars ? 0 : 1)) * 34 / (right - left)));
+  for (const [index, p] of points.entries()) if (index % stride === 0) ctx.fillText(p.label, x(index), height - 8);
+  if (active >= 0) {
+    if (bars) {
+      ctx.fillStyle = "#275C9112";
+      ctx.fillRect(x(active) - slot / 2, top, slot, bottom - top);
+    } else {
+      ctx.beginPath();
+      ctx.strokeStyle = "#A5B6BD";
+      ctx.moveTo(x(active), top);
+      ctx.lineTo(x(active), bottom);
+      ctx.stroke();
     }
   }
-  if (selected >= 0) {
-    c.beginPath();
-    c.moveTo(x(selected), bounds.top);
-    c.lineTo(x(selected), bounds.bottom);
-    c.strokeStyle = "#9eb0c9";
-    c.lineWidth = 1;
-    c.setLineDash([3, 4]);
-    c.stroke();
-  }
-  return { x, bounds };
+  if (bars) drawBars(ctx, rows, points.length, x, y, bottom, slot);
+  else drawLines(ctx, rows, x, y, active);
+  const indexAt = px => bars ? Math.floor((px - left) / slot) : Math.round((px - left) / (right - left) * (points.length - 1));
+  return { x, indexAt };
 }
 
-function attachCharts() {
-  activeCharts?.disconnect();
-  activeCharts = new ResizeObserver(entries => {
-    for (const { target } of entries) target.redraw();
+function shade(hex, amount) {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const target = amount < 0 ? 0 : 255;
+  const strength = Math.abs(amount);
+  const color = [16, 8, 0].map(shift => {
+    const channel = (value >> shift) & 255;
+    return Math.round(channel + (target - channel) * strength);
   });
-  const objects = [];
-  const canvas = byId("trend-chart");
-  if (canvas) {
-    const tip = byId("chart-tooltip");
-    const series = chartSeries();
-    let selected = -1;
-    let geometry;
-    canvas.redraw = () => { geometry = drawTrend(canvas, series, selected); };
-    const change = index => {
-      selected = index;
+  return `rgb(${color.join(",")})`;
+}
+
+function drawFace(ctx, color, points) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  for (const point of points.slice(1)) ctx.lineTo(...point);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawBars(ctx, rows, months, x, y, bottom, slot) {
+  const ordered = sources.flatMap(name => [false, true].flatMap(prior => rows.filter(row => row.name === name && row.prior === prior)));
+  if (!ordered.length) return;
+  const band = Math.min(slot * .8, ordered.length * 24);
+  const lane = band / ordered.length;
+  const gap = Math.min(7, lane * .24);
+  const width = lane - gap;
+  for (let month = 0; month < months; month++) {
+    ordered.forEach((row, i) => {
+      const value = row.values[month];
+      if (value == null || value === 0) return;
+      const left = x(month) - band / 2 + i * lane + gap * .15;
+      const top = y(value);
+      const height = bottom - top;
+      // Reserve depth inside each lane. The back edge of the lid stays on the value axis.
+      const depth = Math.min(gap * .75, width * .34, height * .32);
+      const drop = depth * .65;
+      const right = left + width;
+      const faceTop = top + drop;
+      const faceHeight = bottom - faceTop;
+      const color = row.prior ? shade(row.color, .76) : row.color;
+      drawFace(ctx, shade(row.color, row.prior ? .5 : -.29), [
+        [right, faceTop], [right + depth, top], [right + depth, bottom - drop], [right, bottom],
+      ]);
+      drawFace(ctx, shade(row.color, row.prior ? .88 : .3), [
+        [left, faceTop], [left + depth, top], [right + depth, top], [right, faceTop],
+      ]);
+      ctx.fillStyle = color;
+      ctx.fillRect(left, faceTop, width, faceHeight);
+      if (row.prior) {
+        const outline = Math.min(.9, width / 3, faceHeight / 2);
+        ctx.strokeStyle = row.color;
+        ctx.lineWidth = outline;
+        ctx.strokeRect(left + outline / 2, faceTop + outline / 2, width - outline, faceHeight - outline);
+      }
+    });
+  }
+}
+
+function drawLines(ctx, rows, x, y, active) {
+  for (const line of rows) {
+    ctx.strokeStyle = line.color;
+    ctx.lineWidth = line.prior ? 1.8 : 2.6;
+    ctx.setLineDash(line.prior ? line.dash : []);
+    ctx.beginPath();
+    let connected = false;
+    line.values.forEach((value, i) => {
+      if (value == null) { connected = false; return; }
+      if (connected) ctx.lineTo(x(i), y(value));
+      else ctx.moveTo(x(i), y(value));
+      connected = true;
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+    line.values.forEach((value, i) => {
+      if (value == null || (line.prior && i !== active && line.values[i - 1] != null && line.values[i + 1] != null)) return;
+      ctx.beginPath();
+      ctx.arc(x(i), y(value), i === active ? 3.7 : 2.7, 0, Math.PI * 2);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      ctx.stroke();
+    });
+  }
+}
+
+function donutSlices(values, palette, total) {
+  let angle = -Math.PI / 2;
+  const count = values.filter(Boolean).length;
+  return total ? values.flatMap((value, i) => {
+    if (!value) return [];
+    const sweep = value / total * Math.PI * 2;
+    const gap = count > 1 ? Math.min(.023, sweep / 5) : 0;
+    const slice = { index: i, start: angle + gap, end: angle + sweep - gap, color: palette[i] };
+    angle += sweep;
+    return [slice];
+  }) : [{ index: -1, start: angle, end: angle + Math.PI * 2, color: "#E4EBE9" }];
+}
+
+function drawDonut(canvas, slices, active) {
+  const { ctx, width, height } = context(canvas);
+  const cx = width / 2, cy = height / 2 - 4;
+  const outer = Math.min(width, height) / 2 - 10;
+  const inner = outer - 27, tilt = .87, depth = 9;
+  const slicePath = (slice, y) => {
+    ctx.beginPath();
+    ctx.ellipse(cx, y, outer, outer * tilt, 0, slice.start, slice.end);
+    ctx.lineTo(cx + inner * Math.cos(slice.end), y + inner * tilt * Math.sin(slice.end));
+    ctx.ellipse(cx, y, inner, inner * tilt, 0, slice.end, slice.start, true);
+    ctx.closePath();
+  };
+  const topY = slice => cy - (active !== null && active === slice.index ? 2 : 0);
+  const muted = slice => active !== null && active !== slice.index;
+  for (let layer = depth; layer > 0; layer--) {
+    for (const slice of slices) {
+      slicePath(slice, topY(slice) + layer);
+      ctx.fillStyle = shade(slice.color, muted(slice) ? .32 : -.12 - layer / 110);
+      ctx.fill();
+    }
+  }
+  for (const slice of slices) {
+    const y = topY(slice);
+    const reflection = ctx.createLinearGradient(cx - outer, y - outer * tilt, cx + outer, y + outer * tilt);
+    reflection.addColorStop(0, shade(slice.color, muted(slice) ? .62 : .24));
+    reflection.addColorStop(1, shade(slice.color, muted(slice) ? .42 : 0));
+    slicePath(slice, y);
+    ctx.fillStyle = reflection;
+    ctx.fill();
+    if (slice.index > 0) {
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = muted(slice) ? "#ffffff55" : "#ffffff8c";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (let x = cx - outer * 3; x < cx + outer; x += 6) {
+        ctx.moveTo(x, y - outer);
+        ctx.lineTo(x + (slice.index === 1 ? outer * 2 : 0), y + outer);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  return (x, y) => {
+    const horizontal = x - cx;
+    let vertical = (y - cy) / tilt;
+    let radius = Math.hypot(horizontal, vertical);
+    if (radius > outer && vertical > 0) {
+      vertical -= depth / tilt;
+      radius = Math.hypot(horizontal, vertical);
+    }
+    if (radius < inner || radius > outer) return null;
+    let angle = Math.atan2(vertical, horizontal);
+    if (angle < -Math.PI / 2) angle += Math.PI * 2;
+    return slices.find(slice => slice.index >= 0 && angle >= slice.start && angle <= slice.end)?.index ?? null;
+  };
+}
+
+function connectDonut(canvas, volumes, palette) {
+  const values = sources.map(name => volumes[name].volume || 0);
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const slices = donutSlices(values, palette, total);
+  const buttons = [...document.querySelectorAll("[data-mix-source]")];
+  let selected = null, active = null, hit;
+  canvas.redraw = () => { hit = drawDonut(canvas, slices, active); };
+  const highlight = index => {
+    if (active === index) return;
+    active = index;
+    canvas.redraw();
+    const share = index === null ? null : `${number(values[index] / total * 100)}%`;
+    el("mix-value").textContent = share ?? number(total || null);
+    el("mix-label").textContent = index === null ? "Lakh kWh" : sources[index];
+    el("mix-status").textContent = index === null ? "" : `${sources[index]}: ${number(values[index], 2)} lakh kWh, ${share} of total.`;
+    buttons.forEach((button, i) => button.classList.toggle("is-highlighted", i === active));
+  };
+  const select = index => {
+    selected = selected === index ? null : index;
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === selected)));
+    highlight(selected);
+  };
+  if (!total) return;
+  canvas.addEventListener("pointermove", event => highlight(hit?.(event.offsetX, event.offsetY) ?? selected));
+  canvas.addEventListener("pointerleave", () => highlight(selected));
+  canvas.addEventListener("click", event => {
+    const index = hit?.(event.offsetX, event.offsetY);
+    if (index != null) select(index);
+  });
+  canvas.addEventListener("focus", () => highlight(selected ?? slices[0].index));
+  canvas.addEventListener("blur", () => highlight(selected));
+  canvas.addEventListener("keydown", event => {
+    if (event.key === "Escape") { select(null); return; }
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const delta = event.key === "ArrowRight" ? 1 : -1;
+    const current = slices.findIndex(slice => slice.index === active);
+    const next = current < 0 ? (delta > 0 ? 0 : slices.length - 1) : (current + delta + slices.length) % slices.length;
+    highlight(slices[next].index);
+  });
+  buttons.forEach((button, index) => {
+    if (button.disabled) return;
+    button.addEventListener("pointerenter", () => highlight(index));
+    button.addEventListener("pointerleave", () => {
+      if (document.activeElement !== button) highlight(selected);
+    });
+    button.addEventListener("focus", () => highlight(index));
+    button.addEventListener("blur", () => highlight(selected));
+    button.addEventListener("click", () => select(index));
+  });
+}
+
+function drawCharts() {
+  charts?.disconnect();
+  charts = new ResizeObserver(entries => entries.forEach(({ target }) => target.redraw()));
+  const a = state.a;
+  const tokens = getComputedStyle(document.documentElement);
+  const palette = sourceColors.map(name => tokens.getPropertyValue(name).trim());
+  const observed = [];
+  document.querySelectorAll("canvas[data-chart]").forEach(canvas => {
+    const metric = canvas.dataset.chart;
+    const rows = [true, false].flatMap(prior => prior && !a.compareYear ? [] : sources.map((name, i) =>
+      ({ name, prior, color: (prior ? older : palette)[i], dash: [[7, 3], [3, 3], [8, 3, 2, 3]][i],
+        values: a.points.map(p => (prior ? p.compareSources : p.powerSources)[name][metric]) })))
+      .filter(row => !state.focus[metric] || row.name === state.focus[metric]);
+    const tip = canvas.nextElementSibling;
+    let active = -1, geometry;
+    canvas.classList.add("chart-enter");
+    canvas.redraw = () => { geometry = plot(canvas, rows, active); };
+    const show = index => {
+      if (index === active) return;
+      active = index;
       canvas.redraw();
       tip.hidden = index < 0;
       if (index < 0) return;
-      tip.innerHTML = `<strong>${month(state.analysis.points[index].month)}</strong>` + series.map(s =>
-        `<div>${s.name === "Prior" ? "Prior year" : s.name}: ${s.values[index] == null ? "—" : "₹" + fmt(s.values[index], 2)}</div>`).join("");
-      tip.style.left = `${Math.min(canvas.clientWidth - tip.offsetWidth, Math.max(0, geometry.x(index) + 8))}px`;
+      const tooltipRows = [false, true].flatMap(prior => rows.filter(row => row.prior === prior));
+      tip.innerHTML = `<strong>${monthName(a.points[index].month)} · ${metrics[metric].unit}</strong>${tooltipRows.map(row =>
+        `<div>${row.prior ? fy(a.compareYear) + " " : ""}${row.name} <b>${number(row.values[index], 2)}</b></div>`).join("")}`;
+      tip.style.left = `${Math.max(0, Math.min(canvas.clientWidth - tip.offsetWidth, geometry.x(index) + 8))}px`;
     };
-    canvas.addEventListener("pointermove", e => {
-      if (!geometry) return;
-      const position = (e.offsetX - geometry.bounds.left) / (geometry.bounds.right - geometry.bounds.left);
-      change(Math.max(0, Math.min(series[0].values.length - 1, Math.round(position * (series[0].values.length - 1)))));
+    const clamp = i => Math.min(a.points.length - 1, Math.max(0, i));
+    canvas.addEventListener("pointermove", event => {
+      if (geometry) show(clamp(geometry.indexAt(event.offsetX)));
     });
-    canvas.addEventListener("pointerleave", () => change(-1));
-    canvas.addEventListener("focus", () => change(0));
-    canvas.addEventListener("blur", () => change(-1));
-    canvas.addEventListener("keydown", e => {
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      e.preventDefault();
-      change(Math.max(0, Math.min(series[0].values.length - 1, selected + (e.key === "ArrowLeft" ? -1 : 1))));
+    canvas.addEventListener("pointerleave", () => show(-1));
+    canvas.addEventListener("focus", () => show(0));
+    canvas.addEventListener("blur", () => show(-1));
+    canvas.addEventListener("keydown", event => {
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      show(clamp(active + (event.key === "ArrowLeft" ? -1 : 1)));
     });
-    objects.push(canvas);
-  }
-  const donut = byId("donut-chart");
-  if (donut) {
-    donut.redraw = () => {
-      const { context: c, width, height } = canvasContext(donut);
-      const tally = state.analysis.totals;
-      const start = -Math.PI / 2;
-      const angle = Math.PI * 2;
-      let cursor = start;
-      c.lineWidth = 15;
-      const arc = (from, to, color) => {
-        c.beginPath();
-        c.arc(width / 2, height / 2, Math.min(width, height) / 2 - 12, from, to);
-        c.strokeStyle = color;
-        c.stroke();
-      };
-      arc(start, start + angle, "#edf2f8");
-      const positive = ["Power", "Steam"].filter(name => tally[name.toLowerCase()].cost > 0);
-      for (const name of positive) {
-        const sweep = tally[name.toLowerCase()].cost / tally.spend * angle;
-        const gap = positive.length > 1 ? Math.min(.035, sweep / 4) : 0;
-        arc(cursor + gap, cursor + sweep - gap, colors[name]);
-        cursor += sweep;
-      }
-    };
-    objects.push(donut);
-  }
-  state.analysis.sites.forEach((record, i, all) => {
-    const bar = byId(`site-bar-${i}`);
-    if (!bar) return;
-    bar.redraw = () => {
-      const { context: c, width, height } = canvasContext(bar);
-      const max = Math.max(1, ...all.map(site => site.spend || 0));
-      const power = (record.power.cost || 0) / max * width;
-      c.fillStyle = colors.Power;
-      c.fillRect(0, 0, power, height);
-      c.fillStyle = colors.Steam;
-      c.fillRect(power, 0, (record.steam.cost || 0) / max * width, height);
-    };
-    objects.push(bar);
+    observed.push(canvas);
   });
-  objects.forEach(target => activeCharts.observe(target));
-}
-
-function selection() {
-  return { token: state.source.token, year: state.analysis.year, site: state.route === "sites" ? "All sites" : state.analysis.site };
-}
-
-function uploadLimitLabel() {
-  return `${Math.floor(state.uploadLimit / 1_000_000)} MB`;
-}
-
-function requestSelection(path, scope) {
-  if (scope.token !== "upload") return request(path, scope);
-  if (!state.activeFile) throw new Error("Select the workbook again to continue.");
-  const params = new URLSearchParams({ year: scope.year, site: scope.site });
-  return request(`${path}?${params}`, null, state.activeFile);
-}
-
-async function updateFilters(year, site) {
-  if (state.loading) return;
-  if (year === state.analysis.year && site === state.analysis.site) return;
-  state.loading = true;
-  for (const id of ["filter-year", "filter-site"]) {
-    if (byId(id)) byId(id).disabled = true;
+  const donut = el("mix-chart");
+  if (donut) {
+    donut.classList.add("chart-enter");
+    const mixPalette = ["--mix-grid", "--mix-green", "--mix-dg"].map(name => tokens.getPropertyValue(name).trim());
+    connectDonut(donut, mixVolumes(a), mixPalette);
+    observed.push(donut);
   }
+  observed.forEach(canvas => charts.observe(canvas));
+  document.fonts.ready.then(() => observed.forEach(canvas => { if (canvas.isConnected) canvas.redraw(); }));
+}
+
+async function filter(scope, controlId = "") {
+  if (!state.a || !state.file || state.busy) return;
+  state.busy = true;
+  document.querySelector(".filters")?.setAttribute("aria-busy", "true");
+  el("dashboard-status").textContent = "Updating dashboard.";
+  document.querySelectorAll(".filters select").forEach(s => s.disabled = true);
   try {
-    const response = await requestSelection("/api/analysis", { token: state.source.token, year, site });
-    state.analysis = await response.json();
-  } catch (error) {
-    notify(error.message, true);
-  } finally {
-    state.loading = false;
+    const response = await request("/api/analysis", { file: state.file, scope });
+    state.a = await response.json();
+    if (!state.a.points.some(p => p.month === state.mix)) state.mix = "year";
+    el("dashboard-status").textContent = `Showing ${scope.site === "Total" ? "all plants" : scope.site}, ${fy(scope.year)}${scope.compareYear ? ", compared with " + fy(scope.compareYear) : ""}.`;
+  } catch (error) { if (state.signedIn) toast(error.message, true); }
+  finally {
+    state.busy = false;
+    const restore = controlId && document.activeElement === document.body;
     render();
-  }
-}
-
-async function download(kind) {
-  if ((kind !== "template" && !state.analysis) || state.loading) return;
-  const menu = document.querySelector(".export-menu");
-  if (menu) menu.open = false;
-  notify(kind === "template" ? "Preparing the upload template…" : "Preparing your report…");
-  try {
-    const response = kind === "template" ? await request("/api/template", {})
-      : await requestSelection(`/api/report/${kind}`, selection());
-    const href = URL.createObjectURL(await response.blob());
-    const link = document.createElement("a");
-    link.href = href;
-    link.download = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition"))?.[1] || "Utilities-Report";
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(href), 10000);
-    notify(`${kind === "pdf" ? "PDF report" : kind === "template" ? "Excel template" : "Excel report"} downloaded.`);
-  } catch (error) {
-    notify(error.message, true);
+    if (restore) el(controlId)?.focus({ preventScroll: true });
   }
 }
 
 function openUpload() {
-  state.upload = null;
-  const dialog = byId("upload-dialog");
-  byId("upload-content").innerHTML = `<div class="row-head"><h2 id="upload-title">Upload Excel workbook</h2><button type="button" class="icon-button" data-action="close-upload" aria-label="Close upload">${icon("close")}</button></div>
-    <p>Use the power and steam reporting template for Dahej and Indrad.</p>
-    <input type="file" id="workbook-input" accept=".xlsx" hidden>
-    <button type="button" id="drop-zone" class="drop-zone" data-action="choose-file"><span class="tile">${icon("upload")}</span><strong id="file-label">Select a file or drop it here</strong><small>.xlsx, up to ${uploadLimitLabel()}</small></button>
-    <div id="upload-message" class="upload-message" role="status"></div>
-    <div class="dialog-actions">${pillButton("Download template", "download", "template")}
-      <button type="button" class="button primary" data-action="validate" id="validate-button" disabled>${icon("check")}Validate and load</button></div>`;
-  const drop = byId("drop-zone");
-  drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("dragging"); });
-  drop.addEventListener("dragleave", () => drop.classList.remove("dragging"));
-  drop.addEventListener("drop", e => {
-    e.preventDefault();
-    drop.classList.remove("dragging");
-    selectFile(e.dataTransfer.files[0]);
-  });
-  dialog.showModal();
+  if (state.busy) return;
+  chooseFile(null);
+  el("workbook-input").value = "";
+  el("file-limit").textContent = `.xlsx · up to ${limitText()}`;
+  el("upload-dialog").showModal();
 }
 
-function selectFile(file) {
-  if (state.loading) return;
-  const message = byId("upload-message");
-  message.classList.remove("error");
-  message.textContent = "";
-  state.upload = null;
-  byId("validate-button").disabled = true;
-  byId("file-label").textContent = file?.name || "Select a file or drop it here";
-  if (!file) return;
-  if (!file.name.toLowerCase().endsWith(".xlsx") || file.size > state.uploadLimit || !file.size) {
-    message.classList.add("error");
-    message.textContent = `Choose a valid .xlsx workbook up to ${uploadLimitLabel()}.`;
-    return;
-  }
-  state.upload = file;
-  byId("validate-button").disabled = false;
+function chooseFile(file) {
+  if (state.busy) return;
+  state.pending = file && file.name.toLowerCase().endsWith(".xlsx") && file.size > 0 && file.size <= state.limit ? file : null;
+  el("file-label").textContent = file?.name || "Select a file or drop it here";
+  el("upload-message").textContent = file && !state.pending ? `Choose a valid .xlsx file up to ${limitText()}.` : "";
+  el("validate").disabled = !state.pending;
 }
 
 async function upload() {
-  if (!state.upload || state.loading) return;
-  state.loading = true;
-  byId("validate-button").disabled = true;
-  const message = byId("upload-message");
-  message.classList.remove("error");
-  message.textContent = "Validating headers, units and monthly records…";
+  if (!state.pending || state.busy) return;
+  state.busy = true;
+  el("validate").disabled = true;
+  el("upload-message").textContent = "Validating workbook…";
   try {
-    const response = await request("/api/upload", null, state.upload);
-    const { source, analysis, uploadLimit = state.uploadLimit } = await response.json();
-    Object.assign(state, { source, analysis, uploadLimit, chart: "cost", activeFile: state.upload });
-    byId("upload-dialog").close();
+    const response = await request("/api/upload", { file: state.pending });
+    const { source, analysis } = await response.json();
+    Object.assign(state, { source, a: analysis, file: state.pending, pending: null, metric: "volume", mix: "year", focus: {} });
+    el("upload-dialog").close();
     location.hash = "overview";
-    notify(`${source.records} monthly records loaded.`);
-  } catch (error) {
-    message.classList.add("error");
-    message.textContent = error.message;
-  } finally {
-    state.loading = false;
-    byId("validate-button").disabled = !state.upload;
-    render();
-  }
+    toast(`${source.records} monthly records loaded.`);
+  } catch (error) { el("upload-message").textContent = error.message; }
+  finally { state.busy = false; el("validate").disabled = !state.pending; render(); }
 }
 
-async function loadDemo() {
+async function downloadTemplate() {
+  if (state.busy) return;
   try {
-    const response = await request("/api/demo");
-    const { source, analysis, uploadLimit = state.uploadLimit } = await response.json();
-    Object.assign(state, { source, analysis, uploadLimit, chart: "cost", activeFile: null });
-    render();
-  } catch (error) {
-    notify(error.message, true);
-    if (!state.analysis) byId("main").textContent = "The workspace could not load. Refresh to try again.";
-  }
+    const response = await request("/api/template", { payload: {} });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition"))?.[1] ?? "SheetPulse-Template.xlsx";
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  } catch (error) { if (state.signedIn) toast(error.message, true); }
 }
 
-document.addEventListener("click", event => {
-  const button = event.target.closest("[data-action], [data-chart]");
-  if (!button) {
-    const exportMenu = document.querySelector(".export-menu");
-    if (exportMenu && !event.target.closest(".export-menu")) exportMenu.open = false;
-    return;
-  }
-  if (button.dataset.chart) {
-    state.chart = button.dataset.chart;
+el("login-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button");
+  button.disabled = true;
+  el("login-message").textContent = "Signing in…";
+  try {
+    await request("/api/login", { payload: { userId: el("user-id").value, password: el("password").value } });
+    setSession(true);
+  } catch (error) { el("login-message").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+document.addEventListener("click", async event => {
+  const button = event.target.closest("[data-action],[data-metric],[data-source],[data-chart-view]");
+  if (!button) return;
+  if (button.dataset.chartView) {
+    if (state.chartView === button.dataset.chartView) return;
+    state.chartView = button.dataset.chartView;
     render();
-    document.querySelector(`[data-chart="${state.chart}"]`)?.focus();
+    document.querySelector(`[data-chart-view="${state.chartView}"]`)?.focus({ preventScroll: true });
+    el("dashboard-status").textContent = state.chartView === "bar" ? "Bar chart view." : "Line chart view.";
     return;
   }
-  const actions = {
-    menu: () => button.setAttribute("aria-expanded", String(byId("sidebar").classList.toggle("open"))),
-    upload: openUpload,
-    "close-upload": () => { if (!state.loading) byId("upload-dialog").close(); },
-    "choose-file": () => { if (!state.loading) byId("workbook-input").click(); },
-    validate: upload,
-    demo: loadDemo,
-    pdf: () => download("pdf"),
-    xlsx: () => download("xlsx"),
-    template: () => download("template"),
-  };
-  actions[button.dataset.action]?.();
+  if (button.dataset.source) {
+    const { source, sourceMetric } = button.dataset;
+    state.focus[sourceMetric] = state.focus[sourceMetric] === source ? null : source;
+    render();
+    document.querySelector(`[data-source="${source}"][data-source-metric="${sourceMetric}"]`)?.focus();
+    return;
+  }
+  if (button.dataset.metric) {
+    state.metric = button.dataset.metric;
+    render();
+    document.querySelector(`[data-metric="${state.metric}"]`)?.focus();
+    return;
+  }
+  const actions = { upload: openUpload, close: () => { if (!state.busy) el("upload-dialog").close(); },
+    choose: () => { if (!state.busy) el("workbook-input").click(); }, validate: upload,
+    template: downloadTemplate,
+    logout: async () => {
+      if (state.busy) return;
+      try { await request("/api/logout", { payload: {} }); setSession(false); }
+      catch (error) { if (state.signedIn) toast(error.message, true); }
+    } };
+  await actions[button.dataset.action]?.();
 });
-document.addEventListener("change", event => {
-  if (event.target.id === "workbook-input") selectFile(event.target.files[0]);
-  if (event.target.id === "filter-year") updateFilters(Number(event.target.value), byId("filter-site")?.value ?? "All sites");
-  if (event.target.id === "filter-site") updateFilters(Number(byId("filter-year").value), event.target.value);
+document.addEventListener("change", ({ target }) => {
+  if (target.id === "workbook-input") chooseFile(target.files[0]);
+  if (target.id === "mix") { state.mix = target.value; render(); el("mix")?.focus(); }
+  if (["plant", "year", "compare"].includes(target.id)) {
+    const year = Number(el("year").value), site = el("plant")?.value ?? "Total";
+    const compareYear = el("compare") ? Number(el("compare").value) : state.a.compareYear;
+    filter({ year, site, ...(compareYear && compareYear < year ? { compareYear } : {}) }, target.id);
+  }
 });
-byId("upload-dialog").addEventListener("cancel", event => { if (state.loading) event.preventDefault(); });
+const dropZone = el("drop-zone");
+dropZone.addEventListener("dragover", event => { event.preventDefault(); dropZone.classList.add("dragging"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragging"));
+dropZone.addEventListener("drop", event => { event.preventDefault(); dropZone.classList.remove("dragging"); chooseFile(event.dataTransfer.files[0]); });
+el("upload-dialog").addEventListener("cancel", event => { if (state.busy) event.preventDefault(); });
+function setNavigation(open, restoreFocus = false) {
+  el("sidebar").classList.toggle("open", open);
+  el("menu").setAttribute("aria-expanded", String(open));
+  el("nav-scrim").hidden = !open;
+  el("menu").innerHTML = icon(open ? "close" : "menu");
+  if (open) el("navigation").querySelector("[aria-current]")?.focus();
+  else if (restoreFocus) el("menu").focus();
+}
+
+el("navigation").innerHTML = Object.entries(routes).map(([key, name]) =>
+  `<a href="#${key}">${icon(key)}<span>${name}</span></a>`).join("");
+for (const [action, glyph] of [["upload", "upload"], ["logout", "logout"]]) {
+  document.querySelector(`.top-actions [data-action="${action}"]`).insertAdjacentHTML("afterbegin", icon(glyph));
+}
+el("menu").addEventListener("click", () => {
+  const open = el("sidebar").classList.contains("open");
+  setNavigation(!open, open);
+});
+el("nav-scrim").addEventListener("click", () => setNavigation(false, true));
+el("navigation").addEventListener("click", event => {
+  if (event.target.closest("a") && el("sidebar").classList.contains("open")) {
+    setNavigation(false);
+    el("main").focus({ preventScroll: true });
+  }
+});
+mobileNav.addEventListener("change", () => setNavigation(false));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && el("sidebar").classList.contains("open") && !el("upload-dialog").open) setNavigation(false, true);
+});
+document.querySelector(".skip-link").addEventListener("click", event => {
+  event.preventDefault();
+  el("main").focus();
+});
 window.addEventListener("hashchange", () => {
-  if (location.hash === "#main") return;
-  state.route = route();
-  byId("sidebar").classList.remove("open");
-  if (state.route === "sites" && state.analysis?.site !== "All sites") {
-    if (state.analysis) updateFilters(state.analysis.year, "All sites");
+  setNavigation(false);
+  if (currentPage() === "plants" && state.a?.site && state.a.site !== "Total") {
+    filter({ year: state.a.year, site: "Total", ...(state.a.compareYear ? { compareYear: state.a.compareYear } : {}) });
   }
   render();
   window.scrollTo(0, 0);
 });
-state.route = route();
-render();
-loadDemo();
+request("/api/session").then(response => response.json()).then(data => {
+  state.limit = data.uploadLimit;
+  setSession(data.signedIn);
+}).catch(error => setSession(false, error.message));

@@ -6,7 +6,7 @@ import xlsxwriter
 
 from analysis import POWER_HEADER, POWER_UNITS, SITES, STEAM_HEADER, STEAM_UNITS
 
-NAVY, BLUE, PALE = "#142B49", "#2864B4", "#F3F5F8"
+NAVY, BLUE, PALE = "#006B3C", "#006B3C", "#F5F8F6"
 NUMBER = '#,##0.00;[Red](#,##0.00);0.00'
 NA = "n.a."
 
@@ -15,7 +15,7 @@ def excel_report(source, result):
     output = BytesIO()
     with xlsxwriter.Workbook(output, {"in_memory": True, "strings_to_formulas": False,
                                      "strings_to_urls": False}) as book:
-        book.set_properties({"title": "ESPL Utilities Reporting"})
+        book.set_properties({"title": "Envolta SheetPulse Utilities Reporting"})
         formats = {
             "title": book.add_format({"font_name": "Inter", "font_size": 15, "bold": True,
                                       "font_color": NAVY, "bottom": 1, "bottom_color": "#CCD8E6"}),
@@ -115,8 +115,8 @@ def write_analysis(book, styles, source, result):
         inputs.write(index, 13, f"{item['utility'].upper()}-{item['site']}, row {item['row']}", styles["text", band])
 
     header(monthly, styles, 4, [
-        "Month", "Power spend (lakh INR)", "Steam spend (lakh INR)", "Total spend (lakh INR)",
-        "Power volume (lakh kWh)", "Steam volume (tonnes)", "Prior spend (lakh INR)",
+        "Month", "Power cost (lakh INR)", "Steam cost (lakh INR)", "Total cost (lakh INR)",
+        "Power volume (lakh kWh)", "Steam volume (tonnes)", "Prior cost (lakh INR)",
     ])
     monthly.freeze_panes(5, 0)
     last_detail = max(6, len(result["details"]) + 5)
@@ -146,12 +146,12 @@ def write_analysis(book, styles, source, result):
     now, prior = result["totals"], result["prior"]
     last_month = len(result["points"]) + 5
     metrics = [
-        ("Utility spend", "lakh INR", now["spend"], prior["spend"], "spend", f"=SUM('Monthly Performance'!E6:E{last_month})"),
-        ("Power consumed", "GWh", now["power"]["volume"] / 10 if now["power"]["cost"] is not None else None,
+        ("Utility cost", "lakh INR", now["spend"], prior["spend"], "spend", f"=SUM('Monthly Performance'!E6:E{last_month})"),
+        ("Total Power Consumption", "GWh", now["power"]["volume"] / 10 if now["power"]["cost"] is not None else None,
          prior["power"]["volume"] / 10, "powerVolume", f"=SUM('Monthly Performance'!F6:F{last_month})/10"),
-        ("Steam produced", "tonnes", now["steam"]["volume"] if now["steam"]["cost"] is not None else None,
+        ("Total Steam Consumption", "tonnes", now["steam"]["volume"] if now["steam"]["cost"] is not None else None,
          prior["steam"]["volume"], "steamVolume", f"=SUM('Monthly Performance'!G6:G{last_month})"),
-        ("Weighted power rate", "INR/kWh", now["power"]["rate"], prior["power"]["rate"], "power",
+        ("Power Rate", "INR/kWh", now["power"]["rate"], prior["power"]["rate"], "power",
          f'=IF(C11=0,"{NA}",SUM(\'Monthly Performance\'!C6:C{last_month})/(C11*10))'),
         ("Weighted steam rate", "INR/kg", now["steam"]["rate"], prior["steam"]["rate"], "steam",
          f'=IF(C12=0,"{NA}",SUM(\'Monthly Performance\'!D6:D{last_month})*100/C12)'),

@@ -1,7 +1,12 @@
-param([int]$Port = 8765)
+param([int]$Port = 8774)
 
 $ErrorActionPreference = 'Stop'
 $app = Join-Path $PSScriptRoot 'server.py'
+$projectPython = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
+if (Test-Path -LiteralPath $projectPython) {
+    & $projectPython $app --port $Port
+    exit $LASTEXITCODE
+}
 $runtime = Get-AppxPackage -Name 'OpenAI.CodexPrimaryRuntime*' -ErrorAction SilentlyContinue |
     Sort-Object Version -Descending |
     Select-Object -First 1
