@@ -84,7 +84,7 @@ def home():
     return send_from_directory(ROOT / "public", "index.html")
 
 
-@app.get('/<any("styles.css","app.js","envolta-logo.jpeg","x-cell-logo.jpeg","industrial-header.png"):filename>')
+@app.get('/<any("styles.css","app.js","envolta-logo.jpeg","x-cell-logo.jpeg","x-cell-icon.svg","industrial-header.png"):filename>')
 def asset(filename):
     return send_from_directory(ROOT / "public", filename)
 
